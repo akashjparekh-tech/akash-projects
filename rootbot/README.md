@@ -1,30 +1,26 @@
-# RootBot: Autonomous Stubble-Mulching Robot
+# RootBot
 
-RootBot is a low-cost autonomous robot designed to replace wheat stubble burning in Indian fields. It drives across a field row by row, uses a camera to tell mulched from unmulched ground, and chops the stubble into the soil with a rotating C-type tine drum.
+Autonomous robot that tills wheat stubble into the soil instead of burning it.
 
-## How it works
-- **Raspberry Pi (Python + OpenCV):** splits each camera frame into a 3×3 grid, classifies each cell as mulched or not, and decides where to drive.
-- **Arduino:** receives text commands over serial (`FORWARD_FAST`, `FORWARD_SLOW`, `LEFT`, `RIGHT`, `STOP`) and drives the motors.
+A Raspberry Pi splits each camera frame into a 3×3 grid, classifies each cell as mulched or not, and sends drive commands (`FORWARD_FAST`, `FORWARD_SLOW`, `LEFT`, `RIGHT`, `STOP`) over serial to an Arduino that runs the motors.
 
 ## Files
-| File | What it does |
+| File | Purpose |
 |---|---|
-| `pi/camera.py` | Opens the camera and shows the live feed |
-| `pi/convert.py` | Converts HEIC training photos to JPG |
-| `pi/check_color.py` | Averages colors of the grass photo sets to pick a threshold |
-| `pi/detector.py` | Classifies a single photo as mulched / not mulched |
-| `pi/live_detector.py` | Runs the classifier live on the camera grid |
-| `pi/serial_sender.py` | Sends drive commands to the Arduino over serial |
-| `pi/logger.py` | Logs area covered to a CSV file |
-| `pi/mow_pattern.py` | Full loop: detection + boustrophedon pattern + 180° turns |
-| `arduino/robot_motor_control/` | Motor driver sketch (BTS7960 PWM drivers) for the prototype |
-| `arduino/rootbot_stepper/` | Planned full-size drive: 4× DM860H stepper drivers + NEMA34 motors |
+| `pi/camera.py` | Live camera feed |
+| `pi/convert.py` | Converts HEIC photos to JPG |
+| `pi/check_color.py` | Averages training photo colors |
+| `pi/detector.py` | Classifies a single photo |
+| `pi/live_detector.py` | Live grid classification |
+| `pi/serial_sender.py` | Sends commands to the Arduino |
+| `pi/logger.py` | Logs area covered to CSV |
+| `pi/mow_pattern.py` | Full loop: detection, row pattern, 180° turns |
+| `arduino/robot_motor_control/` | Prototype motor control (BTS7960) |
+| `arduino/rootbot_stepper/` | Full-size drive: 4× DM860H + NEMA34 steppers |
 
-## Running
+## Run
 ```bash
 pip install opencv-python pyserial pillow pillow-heif
 python pi/mow_pattern.py
 ```
-Change `"COM3"` in the scripts to your Arduino's port (`/dev/ttyUSB0` on the Pi).
-
-The training photos (`Green Grass/`, `Mulched Grass/`) aren't included because they're too large for the repo.
+Set the serial port in the scripts (`COM3` on Windows, `/dev/ttyUSB0` on the Pi).
