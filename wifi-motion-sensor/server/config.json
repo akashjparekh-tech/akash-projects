@@ -1,0 +1,192 @@
+{
+  "udp_port": 9999,
+  "http_port": 8080,
+  "sensitivity": 6,
+  "calibrate_seconds": 25,
+  "pass": {
+    "enter_level": 1,
+    "exit_level": 0.55,
+    "exit_seconds": 1.2,
+    "min_duration": 0.5,
+    "max_duration": 40,
+    "min_speed": 0.25,
+    "max_speed": 3,
+    "min_correlation": 0.4,
+    "loiter_seconds": 4,
+    "engage_level": 0.7,
+    "min_nodes": 2
+  },
+  "doors": [
+    {
+      "id": "hall",
+      "label": "Hall door",
+      "corridor": {
+        "length_m": 9.77,
+        "door_m": 2.38,
+        "ends": [
+          "My Room",
+          "Corridor"
+        ],
+        "connects": [
+          "rmu99xeq7",
+          "rmu99xlvk"
+        ],
+        "plan": {
+          "x0": 8.76,
+          "y0": 2.95,
+          "x1": 13.65,
+          "y1": 11.41
+        },
+        "landmarks": [
+          {
+            "type": "exit",
+            "pos_m": 0.4,
+            "label": "Front"
+          }
+        ],
+        "door_x": 10.05,
+        "door_y": 4.95
+      },
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "North",
+          "pos_m": 1.5,
+          "sensitivity_offset": 0,
+          "plan_x": 9.85,
+          "plan_y": 4.05
+        },
+        {
+          "id": "n2",
+          "name": "Door",
+          "pos_m": 8.27,
+          "sensitivity_offset": 0,
+          "plan_x": 13,
+          "plan_y": 10.05
+        },
+        {
+          "id": "n3",
+          "name": "South",
+          "pos_m": 3.06,
+          "sensitivity_offset": 0,
+          "plan_x": 9.85,
+          "plan_y": 5.85
+        }
+      ]
+    },
+    {
+      "id": "kitchen",
+      "label": "Kitchen door",
+      "corridor": {
+        "length_m": 7.35,
+        "door_m": 3.7,
+        "ends": [
+          "Pantry",
+          "My Room"
+        ],
+        "connects": [
+          "rmu99ypku",
+          "rmu99xeq7"
+        ],
+        "plan": {
+          "x0": -0.36,
+          "y0": 6.52,
+          "x1": 5.88,
+          "y1": 2.65
+        },
+        "landmarks": [],
+        "door_x": 3.05,
+        "door_y": 5
+      },
+      "nodes": [
+        {
+          "id": "n4",
+          "name": "North",
+          "pos_m": 5.85,
+          "sensitivity_offset": 0,
+          "plan_x": 4.8,
+          "plan_y": 3.75
+        },
+        {
+          "id": "n5",
+          "name": "Middle",
+          "pos_m": 4.05,
+          "sensitivity_offset": 0,
+          "plan_x": 2.75,
+          "plan_y": 3.85
+        },
+        {
+          "id": "n6",
+          "name": "South",
+          "pos_m": 1.5,
+          "sensitivity_offset": 0,
+          "plan_x": 1.05,
+          "plan_y": 5.95
+        }
+      ]
+    }
+  ],
+  "house": {
+    "width_m": 13,
+    "height_m": 11,
+    "rooms": [
+      {
+        "id": "rmu99xeq7",
+        "name": "My Room",
+        "x": 3,
+        "y": 0,
+        "w": 7,
+        "h": 6,
+        "mine": true
+      },
+      {
+        "id": "rmu99xlvk",
+        "name": "Corridor",
+        "x": 10,
+        "y": 0,
+        "w": 3,
+        "h": 11
+      },
+      {
+        "id": "rmu99xwg8",
+        "name": "Corridor",
+        "x": 1,
+        "y": 4,
+        "w": 2,
+        "h": 2
+      },
+      {
+        "id": "rmu99y5ar",
+        "name": "Dad's Office",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      {
+        "id": "rmu99ypku",
+        "name": "Pantry",
+        "x": 0,
+        "y": 4,
+        "w": 1,
+        "h": 2
+      },
+      {
+        "id": "rmu99yyac",
+        "name": "Kitchen",
+        "x": 0,
+        "y": 6,
+        "w": 10,
+        "h": 5
+      },
+      {
+        "id": "rmu99zdgi",
+        "name": "Bathroom",
+        "x": 3,
+        "y": 0,
+        "w": 2,
+        "h": 4
+      }
+    ]
+  }
+}
