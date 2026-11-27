@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1216">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Doors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:#0c1216; --paper:#121a20; --rule:#1f2c34; --dim:#6b838f;
+    --fg:#c9dbe3; --trace:#e6a247; --calm:#4d9d94; --alert:#ff4a5f;
+    --label:"Barlow Condensed","Oswald",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--ink); color:var(--fg);
+         font-family:var(--mono); font-size:13px; -webkit-font-smoothing:antialiased; }
+  .eyebrow { font-family:var(--label); font-weight:600; text-transform:uppercase;
+             letter-spacing:.16em; color:var(--dim); font-size:12px; }
+
+  header { display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+           padding:14px 20px; border-bottom:1px solid var(--rule); }
+  header h1 { font-family:var(--label); font-weight:600; text-transform:uppercase;
+              letter-spacing:.22em; font-size:15px; margin:0; }
+  .spacer { flex:1; }
+  #summary { color:var(--dim); font-size:12px; }
+  #summary[data-live="true"] { color:var(--trace); }
+  #conn { color:var(--alert); } #conn[hidden] { display:none; }
+
+  button { font-family:var(--label); font-weight:600; text-transform:uppercase;
+           letter-spacing:.14em; font-size:12px; color:var(--fg); background:transparent;
+           border:1px solid var(--rule); padding:6px 14px; cursor:pointer; }
+  button:hover { border-color:var(--dim); }
+  button:focus-visible { outline:2px solid var(--trace); outline-offset:2px; }
+  .slider { display:flex; align-items:center; gap:8px; }
+  button[data-on="true"] { border-color:var(--calm); color:var(--calm); }
+  .tools button[data-on="true"] { border-color:var(--trace); color:var(--trace);
+                                  background:rgba(230,162,71,0.12); }
+  canvas.plan[data-draw="true"] { border-color:var(--trace); }
+  .slider input { width:100px; accent-color:var(--trace); }
+  .slider output { color:var(--trace); min-width:22px; }
+
+  main { display:grid; grid-template-columns:1fr 272px; gap:1px; background:var(--rule);
+         min-height:calc(100vh - 57px); }
+  @media (max-width:820px) { main { grid-template-columns:1fr; } }
+  .panel { background:var(--ink); padding:16px 20px; min-width:0; }
+
+  .house { padding-bottom:20px; margin-bottom:20px; border-bottom:1px solid var(--rule); }
+  .house-head { display:flex; align-items:baseline; gap:12px; margin-bottom:8px; }
+  .house-head h2 { font-family:var(--label); font-weight:600; text-transform:uppercase;
+                   letter-spacing:.16em; font-size:14px; margin:0; }
+  .house-head .est { font-size:12px; color:var(--dim); margin-left:auto; }
+  .house-head .est b { color:var(--trace); font-weight:400; }
+  canvas.plan { height:440px; }
+  canvas.plan[data-draw="true"] { cursor:crosshair; }
+  .tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .tools .hint { font-size:11px; color:var(--dim); }
+
+  .door { padding-bottom:22px; margin-bottom:22px; border-bottom:1px solid var(--rule); }
+  .door:last-child { border-bottom:0; margin-bottom:0; padding-bottom:0; }
+  .door-head { display:flex; align-items:baseline; gap:12px; margin-bottom:8px; }
+  .door-head h2 { font-family:var(--label); font-weight:600; text-transform:uppercase;
+                  letter-spacing:.16em; font-size:14px; margin:0; }
+  .badge { font-family:var(--label); text-transform:uppercase; letter-spacing:.12em;
+           font-size:11px; color:var(--dim); border:1px solid var(--rule); padding:2px 8px; }
+  .badge[data-live="true"] { color:var(--trace); border-color:var(--trace); }
+
+  canvas { display:block; width:100%; background:var(--paper); border:1px solid var(--rule); }
+  canvas.map { height:230px; }
+  canvas.strip { height:96px; margin-top:10px; }
+
+  .card { border:1px solid var(--rule); background:var(--paper); padding:12px 14px;
+          margin-top:10px; display:none; align-items:center; gap:16px; }
+  .card[data-show="true"] { display:flex; }
+  .card[data-kind="loiter"] { border-color:var(--alert); }
+  .card .glyph { font-size:30px; line-height:1; color:var(--trace); flex-shrink:0; }
+  .card[data-kind="loiter"] .glyph { color:var(--alert); }
+  .card h3 { font-family:var(--label); font-weight:600; font-size:18px;
+             letter-spacing:.05em; margin:0 0 3px; }
+  .card .facts { color:var(--dim); font-size:12px; }
+  .card .when { margin-left:auto; color:var(--dim); font-size:12px; }
+
+  /* setup editor */
+  .setup { display:none; border:1px solid var(--rule); background:var(--paper);
+           padding:14px 16px; margin-top:10px; }
+  .setup[data-open="true"] { display:block; }
+  .setup h4 { font-family:var(--label); font-weight:600; text-transform:uppercase;
+              letter-spacing:.14em; font-size:12px; color:var(--dim); margin:0 0 10px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+  .fld { display:flex; flex-direction:column; gap:4px; }
+  .fld span { font-family:var(--label); text-transform:uppercase; letter-spacing:.1em;
+              font-size:10px; color:var(--dim); }
+  .fld input, .fld select {
+    font-family:var(--mono); font-size:13px; color:var(--fg);
+    background:var(--ink); border:1px solid var(--rule); padding:5px 7px; }
+  .fld input:focus, .fld select:focus { outline:1px solid var(--trace); }
+  .fld input.num { width:72px; }
+  .fld input.txt { width:120px; }
+  .setup .sub { border-top:1px solid var(--rule); padding-top:10px; margin-top:4px; }
+  .lmrow { display:flex; gap:8px; align-items:flex-end; margin-bottom:6px; }
+  .mini { font-size:11px; padding:4px 9px; }
+  .saveline { display:flex; align-items:center; gap:12px; margin-top:12px;
+              border-top:1px solid var(--rule); padding-top:12px; }
+  .saveline .msg { font-size:12px; color:var(--dim); }
+  .saveline .msg[data-err="true"] { color:var(--alert); }
+  .saveline .msg[data-ok="true"] { color:var(--calm); }
+
+  .log ol { list-style:none; margin:8px 0 0; padding:0; }
+  .log li { display:flex; gap:8px; align-items:baseline; padding:6px 0;
+            border-bottom:1px solid var(--rule); font-size:12px; }
+  .log time { color:var(--dim); flex-shrink:0; }
+  .log .dir { color:var(--trace); width:12px; text-align:center; }
+  .log .where { color:var(--fg); }
+  .log .what { flex:1; color:var(--dim); text-align:right; }
+  .log li[data-kind="loiter"] .dir { color:var(--alert); }
+  .log .empty { color:var(--dim); padding:8px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Doors</h1>
+  <span style="font-family:var(--mono);font-size:11px;color:var(--dim)">build 11</span>
+  <span id="summary" data-live="false">Quiet</span>
+  <span id="conn" hidden>Server unreachable</span>
+  <div class="spacer"></div>
+  <div class="slider">
+    <span class="eyebrow">Sensitivity</span>
+    <input id="sens" type="range" min="2" max="16" step="0.5" value="6" aria-label="Sensitivity">
+    <output id="sensOut">6</output>
+  </div>
+  <button id="setupBtn" data-on="false">Setup</button>
+  <button id="soundBtn" data-on="false">Sound off</button>
+  <button id="calBtn">Calibrate all halls</button>
+</header>
+
+<main>
+  <section class="panel" id="doors"></section>
+  <aside class="panel">
+    <span class="eyebrow">Recent passes</span>
+    <div class="log"><ol id="passes"><li class="empty">Nothing yet.</li></ol></div>
+  </aside>
+</main>
+
+<script>
+const HISTORY = 400;
+const css = getComputedStyle(document.documentElement);
+const C = n => css.getPropertyValue(n).trim();
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let state = null;
+const view = new Map();     // door id -> {map, strip, card, els}
+const history = new Map();  // node id -> level array
+const replays = new Map();  // door id -> {track, t0, dur, done}
+const drafts  = new Map();  // door id -> unsaved layout edits, previewed live
+let editing = false;
+let cfg = null;             // full config, fetched when setup opens
+const seen = new Map();     // door id -> last pass serial
+
+// ------------------------------------------------------------- transport --
+let ws;
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen  = () => document.getElementById("conn").hidden = true;
+  ws.onclose = () => { document.getElementById("conn").hidden = false; setTimeout(connect, 1500); };
+  ws.onmessage = e => absorb(JSON.parse(e.data));
+}
+const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
+
+// Door sections are built from the first snapshot, so adding a third door is
+// a config edit on the server -- nothing changes here.
+function build(doors) {
+  const host = document.getElementById("doors");
+  host.innerHTML = "";
+
+  if (state && state.occupancy) {
+    const hs = document.createElement("section");
+    hs.className = "house";
+    hs.innerHTML = `<div class="house-head"><h2>House</h2>` +
+                   `<span class="est"></span></div><canvas class="plan"></canvas>` +
+                   `<div class="setup"></div>`;
+    host.appendChild(hs);
+    view.set("__house", { plan: hs.querySelector(".plan"),
+                          est: hs.querySelector(".est"),
+                          setup: hs.querySelector(".setup") });
+    attachDrawing(hs.querySelector(".plan"));
+  }
+
+  for (const d of doors) {
+    const sec = document.createElement("section");
+    sec.className = "door";
+    sec.innerHTML =
+      `<div class="door-head"><h2>${d.label}</h2>` +
+      `<span class="badge" data-live="false">quiet</span></div>` +
+      `<div class="card" data-show="false" data-kind="pass">` +
+        `<div class="glyph"></div>` +
+        `<div><h3></h3><div class="facts"></div></div>` +
+        `<div class="when"></div></div>` +
+      `<div class="setup"></div>` +
+      `<canvas class="strip"></canvas>`;
+    host.appendChild(sec);
+    view.set(d.id, {
+      strip: sec.querySelector(".strip"),
+      badge: sec.querySelector(".badge"),
+      card: sec.querySelector(".card"),
+      setup: sec.querySelector(".setup"),
+      glyph: sec.querySelector(".glyph"),
+      title: sec.querySelector("h3"),
+      facts: sec.querySelector(".facts"),
+      when: sec.querySelector(".when"),
+    });
+  }
+}
+
+function absorb(s) {
+  const first = !state || state.doors.length !== s.doors.length
+                || (!!s.occupancy) !== view.has("__house");
+  state = s;
+  if (first) build(s.doors);
+
+  for (const d of s.doors) {
+    for (const n of d.nodes) {
+      if (!history.has(n.id)) history.set(n.id, []);
+      const h = history.get(n.id);
+      h.push(n.state === "offline" ? -1 : n.level);
+      if (h.length > HISTORY) h.shift();
+    }
+    const v = view.get(d.id);
+    if (!v) continue;
+    const cal = d.nodes.find(n => n.calibrating);
+    v.badge.dataset.live = d.active;
+    v.badge.textContent = cal ? `calibrating ${cal.calib_left}s`
+                              : d.active ? "someone there" : "quiet";
+    if (d.latest && seen.get(d.id) !== d.latest.serial) {
+      seen.set(d.id, d.latest.serial);
+      showCard(d, d.latest);
+      startReplay(d.id, d.latest);
+      if (d.latest.kind === "loiter") { chime(320); setTimeout(() => chime(320), 400); }
+      else { chime(760); }
+    }
+  }
+
+  const live = s.doors.filter(d => d.active).map(d => d.label);
+  const sum = document.getElementById("summary");
+  sum.dataset.live = live.length > 0;
+  sum.textContent = live.length ? `Movement at ${live.join(" and ")}` : "Quiet";
+  paintPasses(s.passes);
+}
+
+// ------------------------------------------------------------------ card --
+function showCard(door, p) {
+  const v = view.get(door.id);
+  v.card.dataset.show = "true";
+  v.card.dataset.kind = p.kind;
+  const doorM = door.corridor.door_m;
+  const closest = p.track.length
+    ? Math.min(...p.track.map(pt => Math.abs(pt.x - doorM))) : null;
+
+  if (p.kind === "pass") {
+    v.glyph.textContent = p.direction > 0 ? "\u2192" : "\u2190";
+    v.title.textContent = `${p.from} to ${p.to}`;
+    v.facts.textContent = `${p.speed.toFixed(1)} m/s · ${p.duration.toFixed(1)} s` +
+      (closest !== null ? ` · within ${closest.toFixed(1)} m of the door` : "");
+  } else if (p.kind === "loiter") {
+    v.glyph.textContent = "\u25CF";
+    v.title.textContent = "Someone stopped outside";
+    v.facts.textContent = `Still for ${p.duration.toFixed(0)} s, nearest the ${p.nearest} node`;
+  } else {
+    v.glyph.textContent = "\u223F";
+    v.title.textContent = "Movement, direction unclear";
+    v.facts.textContent = `${p.duration.toFixed(1)} s · too brief to time`;
+  }
+  v.when.textContent = new Date(p.t * 1000).toLocaleTimeString([], { hour12: false });
+}
+
+function paintPasses(list) {
+  const ol = document.getElementById("passes");
+  if (!list.length) { ol.innerHTML = '<li class="empty">Nothing yet.</li>'; return; }
+  ol.innerHTML = list.map(p => {
+    const t = new Date(p.t * 1000).toLocaleTimeString([], { hour12: false });
+    const arrow = p.kind === "pass" ? (p.direction > 0 ? "\u2192" : "\u2190")
+                : p.kind === "loiter" ? "\u25CF" : "\u223F";
+    const what = p.kind === "pass" ? `${p.speed.toFixed(1)} m/s`
+               : p.kind === "loiter" ? "stopped" : "unclear";
+    return `<li data-kind="${p.kind}"><time>${t}</time><span class="dir">${arrow}</span>` +
+           `<span class="where">${p.door_label}</span><span class="what">${what}</span></li>`;
+  }).join("");
+}
+
+function startReplay(id, p) {
+  if (!p.track.length) return;
+  const dur = p.track[p.track.length - 1].t || 1;
+  replays.set(id, { track: p.track, t0: performance.now(),
+                    dur: Math.min(dur, 5) * 1000, done: reduceMotion });
+}
+
+// ------------------------------------------------------------------ draw --
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect();
+  const dpr = devicePixelRatio || 1;
+  canvas.width = Math.max(1, r.width * dpr);
+  canvas.height = Math.max(1, r.height * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: r.width, h: r.height, ctx };
+}
+
+// ----------------------------------------------------------------- icons --
+// Everything is drawn with canvas paths rather than image files, so the map
+// needs no assets and works with the server offline.
+
+function iconStairs(ctx, x, y, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.lineCap = "butt";
+  ctx.beginPath();
+  let px = x - 10, py = y + 8;
+  ctx.moveTo(px, py);
+  for (let i = 0; i < 4; i++) { py -= 4; ctx.lineTo(px, py); px += 5; ctx.lineTo(px, py); }
+  ctx.stroke();
+}
+
+function iconExit(ctx, x, y, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+  ctx.strokeRect(x - 7, y - 9, 14, 18);
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y); ctx.lineTo(x + 4, y);
+  ctx.moveTo(x + 1, y - 3); ctx.lineTo(x + 4, y); ctx.lineTo(x + 1, y + 3);
+  ctx.stroke();
+}
+
+function iconVent(ctx, x, y, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+  ctx.strokeRect(x - 9, y - 7, 18, 14);
+  ctx.beginPath();
+  for (let i = 1; i < 4; i++) { ctx.moveTo(x - 6, y - 7 + i * 3.5); ctx.lineTo(x + 6, y - 7 + i * 3.5); }
+  ctx.stroke();
+}
+
+const ICONS = { stairs: iconStairs, exit: iconExit, vent: iconVent };
+
+// A node: a small board, with signal rings that grow as it picks up disturbance.
+function iconNode(ctx, x, y, level, col) {
+  ctx.fillStyle = col;
+  ctx.fillRect(x - 5, y - 4, 10, 8);
+  ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+  const rings = level > 0.15 ? Math.min(3, Math.floor(level * 1.4) + 1) : 0;
+  for (let i = 1; i <= rings; i++) {
+    ctx.globalAlpha = 0.55 - i * 0.13;
+    ctx.beginPath();
+    ctx.arc(x, y - 4, 5 + i * 6, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Stick walker with a proper gait: arms swing opposite the legs.
+function figureWalking(ctx, x, floorY, phase, col) {
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = 2; ctx.lineCap = "round";
+  const a = Math.sin(phase) * 4.5, b = Math.sin(phase + Math.PI) * 4.5;
+  ctx.beginPath(); ctx.arc(x, floorY - 25, 3.6, 0, 6.284); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x, floorY - 21); ctx.lineTo(x, floorY - 10);
+  ctx.moveTo(x, floorY - 10); ctx.lineTo(x + a, floorY);
+  ctx.moveTo(x, floorY - 10); ctx.lineTo(x + b, floorY);
+  ctx.moveTo(x, floorY - 18); ctx.lineTo(x + b * 0.85, floorY - 12);
+  ctx.moveTo(x, floorY - 18); ctx.lineTo(x + a * 0.85, floorY - 12);
+  ctx.stroke();
+}
+
+// ------------------------------------------------------- plan geometry --
+// One transform, shared by the renderer and the mouse handlers, so what you
+// click is what you drew.
+let T = { ox: 0, oy: 0, sc: 1 };
+const toM = (px, py) => ({ x: (px - T.ox) / T.sc, y: (py - T.oy) / T.sc });
+
+// Drawing state. Rooms and corridors are placed in metres; the single scale
+// reference is house.width_m, so nothing else has to be measured.
+let tool = null;              // null | "room" | "corridor" | "select"
+let corridorFor = null;       // door id the corridor tool is placing
+let sel = null;               // selected room id
+let drag = null;
+
+function planDraft() {
+  const d = drafts.get("__house");
+  return d ? d.house : (state && state.occupancy ? state.occupancy.house : null);
+}
+
+// live position of whoever is in a corridor right now, in metres along it
+const comets = new Map();     // door id -> [{m, t}]
+function livePos(door) {
+  let num = 0, den = 0;
+  for (const n of door.nodes) {
+    const w = Math.max(n.level - 0.3, 0) ** 2;
+    num += n.pos * w; den += w;
+  }
+  return den > 0.05 ? num / den : null;
+}
+
+function drawHouse() {
+  const v = view.get("__house");
+  if (!v || !state || !state.occupancy) return;
+  const o = state.occupancy;
+  const plan = planDraft();
+  if (!plan) return;
+  const { w, h, ctx } = fit(v.plan);
+  ctx.clearRect(0, 0, w, h);
+
+  const pad = 18;
+  T.sc = Math.min((w - 2 * pad) / plan.width_m, (h - 2 * pad) / plan.height_m);
+  T.ox = (w - plan.width_m * T.sc) / 2;
+  T.oy = (h - plan.height_m * T.sc) / 2;
+  const X = m => T.ox + m * T.sc, Y = m => T.oy + m * T.sc;
+
+  if (tool) {                                   // graph paper while drawing
+    ctx.strokeStyle = C("--rule"); ctx.globalAlpha = 0.5; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let m = 0; m <= plan.width_m; m++) { ctx.moveTo(X(m), Y(0)); ctx.lineTo(X(m), Y(plan.height_m)); }
+    for (let m = 0; m <= plan.height_m; m++) { ctx.moveTo(X(0), Y(m)); ctx.lineTo(X(plan.width_m), Y(m)); }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  for (const r of plan.rooms) {
+    const here = r.id === o.where, chosen = r.id === sel;
+    ctx.fillStyle = here ? "rgba(230,162,71,0.11)"
+                    : r.mine ? "rgba(77,157,148,0.07)"
+                    : "rgba(255,255,255,0.022)";
+    ctx.fillRect(X(r.x), Y(r.y), r.w * T.sc, r.h * T.sc);
+    ctx.strokeStyle = chosen ? C("--fg") : here ? C("--trace") : r.mine ? C("--calm") : C("--rule");
+    ctx.lineWidth = chosen ? 2 : here || r.mine ? 1.5 : 1;
+    ctx.strokeRect(X(r.x), Y(r.y), r.w * T.sc, r.h * T.sc);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = here ? C("--trace") : r.mine ? C("--calm") : C("--dim");
+    ctx.font = '600 10px "Barlow Condensed", sans-serif';
+    if (r.w * T.sc > 46 || r.name.length < 8)
+      ctx.fillText(r.name.toUpperCase(), X(r.x + r.w / 2), Y(r.y + r.h / 2) + 3);
+
+    if (chosen) {                               // resize grip
+      ctx.fillStyle = C("--fg");
+      ctx.fillRect(X(r.x + r.w) - 4, Y(r.y + r.h) - 4, 8, 8);
+    }
+  }
+
+  for (const d of state.doors) {
+    const dd = drafts.get(d.id);
+    const cor = dd ? dd.corridor : d.corridor;
+    const p = cor.plan;
+    if (!p) continue;
+    const L = cor.length_m;
+    const at = m => ({ x: p.x0 + (p.x1 - p.x0) * (m / L),
+                       y: p.y0 + (p.y1 - p.y0) * (m / L) });
+
+    ctx.strokeStyle = d.active ? C("--trace") : C("--rule");
+    ctx.lineWidth = d.active ? 2 : 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(X(p.x0), Y(p.y0)); ctx.lineTo(X(p.x1), Y(p.y1)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const dp = cor.door_x !== undefined ? { x: cor.door_x, y: cor.door_y } : at(cor.door_m);
+    const px = -(p.y1 - p.y0), py = (p.x1 - p.x0);
+    const mag = Math.hypot(px, py) || 1;
+    const hx = (px / mag) * 0.45, hy = (py / mag) * 0.45;
+    ctx.strokeStyle = C("--calm"); ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(X(dp.x - hx), Y(dp.y - hy)); ctx.lineTo(X(dp.x + hx), Y(dp.y + hy));
+    ctx.stroke();
+
+    const dnodes = dd ? dd.nodes.map(n => ({
+        ...d.nodes.find(x => x.id === n.id), pos: n.pos_m,
+        plan_x: n.plan_x, plan_y: n.plan_y })) : d.nodes;
+    for (const n of dnodes) {
+      const q = n.plan_x !== undefined ? { x: n.plan_x, y: n.plan_y } : at(n.pos);
+      if (n.level > 0.2) {
+        ctx.globalAlpha = Math.min(0.10 + n.level * 0.14, 0.4);
+        ctx.fillStyle = C("--trace");
+        ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), 11, 0, 6.284); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = n.state === "offline" ? C("--alert")
+                    : n.level > 1 ? C("--trace") : C("--calm");
+      const s = tool === "select" ? 5 : 3;
+      ctx.fillRect(X(q.x) - s, Y(q.y) - s, s * 2, s * 2);
+      if (tool === "select") {
+        ctx.strokeStyle = C("--fg"); ctx.lineWidth = 1;
+        ctx.strokeRect(X(q.x) - s - 2, Y(q.y) - s - 2, s * 2 + 4, s * 2 + 4);
+        ctx.fillStyle = C("--dim");
+        ctx.font = '400 9px "IBM Plex Mono", monospace';
+        ctx.textAlign = "left";
+        ctx.fillText(`${n.name} ${n.pos.toFixed(2)}m`, X(q.x) + 9, Y(q.y) + 3);
+        ctx.textAlign = "center";
+      }
+    }
+
+    // the live marker: where the disturbance is right now, not where it ended
+    const m = livePos(d);
+    let tr = comets.get(d.id) || [];
+    const now = performance.now();
+    if (m !== null) tr.push({ m, t: now });
+    tr = tr.filter(s => now - s.t < 2500);
+    comets.set(d.id, tr);
+
+    tr.forEach((s, i) => {
+      const age = (now - s.t) / 2500;
+      const q = at(s.m);
+      ctx.globalAlpha = (1 - age) * 0.35;
+      ctx.fillStyle = C("--alert");
+      ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), 3, 0, 6.284); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    if (m !== null) {
+      const q = at(m);
+      ctx.globalAlpha = 0.22; ctx.fillStyle = C("--alert");
+      ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), 16, 0, 6.284); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = C("--alert");
+      ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), 6, 0, 6.284); ctx.fill();
+    }
+  }
+
+  const newest = o.trail.length - 1;
+  o.trail.forEach((t, i) => {
+    if (i === newest) return;
+    const r = plan.rooms.find(x => x.id === t.room);
+    if (!r) return;
+    ctx.globalAlpha = 0.08 + 0.12 * (i / Math.max(1, newest));
+    ctx.fillStyle = C("--trace");
+    ctx.beginPath(); ctx.arc(X(r.x + r.w / 2), Y(r.y + r.h / 2) - 13, 4, 0, 6.284); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  const room = plan.rooms.find(r => r.id === o.where);
+  if (room) {
+    const cx = X(room.x + room.w / 2), cy = Y(room.y + room.h / 2) - 13;
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 32);
+    glow.addColorStop(0, `rgba(230,162,71,${0.30 * o.confidence + 0.08})`);
+    glow.addColorStop(1, "rgba(230,162,71,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, 32, 0, 6.284); ctx.fill();
+    ctx.fillStyle = C("--trace");
+    ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 6.284); ctx.fill();
+  }
+
+  if (drag && drag.kind === "newroom") {
+    const a = drag.from, b = drag.to;
+    ctx.strokeStyle = C("--fg"); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(X(Math.min(a.x, b.x)), Y(Math.min(a.y, b.y)),
+                   Math.abs(b.x - a.x) * T.sc, Math.abs(b.y - a.y) * T.sc);
+    ctx.setLineDash([]);
+  }
+  if (drag && drag.kind === "newcorridor") {
+    ctx.strokeStyle = C("--calm"); ctx.setLineDash([4, 3]); ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(X(drag.from.x), Y(drag.from.y)); ctx.lineTo(X(drag.to.x), Y(drag.to.y));
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  const names = Object.fromEntries(plan.rooms.map(r => [r.id, r.name]));
+  if (!o.where) v.est.textContent = "No crossings yet";
+  else {
+    const mins = Math.floor((o.age || 0) / 60);
+    const when = o.age < 60 ? `${o.age}s ago` : `${mins}m ago`;
+    const sure = o.confidence > 0.6 ? "likely" : o.confidence > 0.3 ? "possibly" : "last seen";
+    v.est.innerHTML = `${sure} in <b>${names[o.where]}</b> &middot; ${when}`;
+  }
+}
+
+// ------------------------------------------------------- drawing by hand --
+
+// Project a point onto a corridor line and return how far along it sits, in
+// metres. Sensors can only slide along the wall they are on, so dragging is
+// constrained to the line rather than free in two dimensions.
+
+// Which room a point falls in, or the nearest one if it falls in a gap.
+// Used to work out what a corridor connects from where you drew it, so the
+// two ends never have to be picked by hand.
+
+// ---------------------------------------------------- derived corridor --
+// Sensors are placed where they physically are, in two dimensions. The
+// corridor axis is then fitted through them rather than drawn: the principal
+// direction of the sensor positions. Each sensor's distance along that axis is
+// its pos_m, which is what the lag maths needs. So you place hardware and the
+// geometry follows, instead of the other way round.
+function fitCorridor(d) {
+  const pts = d.nodes.filter(n => n.plan_x !== undefined);
+  if (pts.length < 2) return;
+  const mx = pts.reduce((s, n) => s + n.plan_x, 0) / pts.length;
+  const my = pts.reduce((s, n) => s + n.plan_y, 0) / pts.length;
+  let cxx = 0, cyy = 0, cxy = 0;
+  for (const n of pts) {
+    const dx = n.plan_x - mx, dy = n.plan_y - my;
+    cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
+  }
+  const ang = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+
+  const proj = n => (n.plan_x - mx) * ux + (n.plan_y - my) * uy;
+  let lo = Infinity, hi = -Infinity;
+  for (const n of pts) { const t = proj(n); lo = Math.min(lo, t); hi = Math.max(hi, t); }
+  const pad = 1.5;                                  // corridor runs past the sensors
+  const t0 = lo - pad, t1 = hi + pad;
+
+  const cor = d.corridor;
+  cor.plan = {
+    x0: +(mx + ux * t0).toFixed(2), y0: +(my + uy * t0).toFixed(2),
+    x1: +(mx + ux * t1).toFixed(2), y1: +(my + uy * t1).toFixed(2),
+  };
+  cor.length_m = +(t1 - t0).toFixed(2);
+  for (const n of d.nodes)
+    if (n.plan_x !== undefined) n.pos_m = +(proj(n) - t0).toFixed(2);
+
+  if (cor.door_x !== undefined) {
+    const t = (cor.door_x - mx) * ux + (cor.door_y - my) * uy;
+    cor.door_m = +Math.max(0, Math.min(cor.length_m, t - t0)).toFixed(2);
+  }
+}
+
+// Older configs store only pos_m along a drawn line; give those nodes real
+// coordinates so they can be dragged like any other.
+function seedPositions(d) {
+  const cor = d.corridor;
+  if (!cor.plan) return;
+  const p = cor.plan, L = cor.length_m || 1;
+  for (const n of d.nodes) {
+    if (n.plan_x !== undefined) continue;
+    const f = (n.pos_m || 0) / L;
+    n.plan_x = +(p.x0 + (p.x1 - p.x0) * f).toFixed(2);
+    n.plan_y = +(p.y0 + (p.y1 - p.y0) * f).toFixed(2);
+  }
+  if (cor.door_x === undefined) {
+    const f = (cor.door_m || 0) / L;
+    cor.door_x = +(p.x0 + (p.x1 - p.x0) * f).toFixed(2);
+    cor.door_y = +(p.y0 + (p.y1 - p.y0) * f).toFixed(2);
+  }
+}
+
+function roomForPoint(pt, rooms) {
+  if (!rooms || !rooms.length) return null;
+  for (const r of rooms)
+    if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) return r;
+  let best = null, bd = Infinity;
+  for (const r of rooms) {
+    const d = Math.hypot(pt.x - (r.x + r.w / 2), pt.y - (r.y + r.h / 2));
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+
+// Point a corridor at the rooms it leads INTO. Probing a little past each end
+// matters: a hallway's two ends are the rooms you reach from it, not the
+// hallway itself, and a line drawn down the middle of one would otherwise
+// resolve to the same room twice and never move the marker.
+function inferConnects(cor, rooms) {
+  if (!cor.plan || !rooms || !rooms.length) return;
+  const p = cor.plan;
+  const vx = p.x1 - p.x0, vy = p.y1 - p.y0;
+  const len = Math.hypot(vx, vy) || 1;
+  const ux = vx / len, uy = vy / len;
+  const own = roomForPoint({ x: (p.x0 + p.x1) / 2, y: (p.y0 + p.y1) / 2 }, rooms);
+
+  const probe = (x, y, dx, dy) => {
+    for (const step of [0.6, 1.2, 2.0, 3.0]) {
+      const r = roomForPoint({ x: x + dx * step, y: y + dy * step }, rooms);
+      if (r && (!own || r.id !== own.id)) return r;
+    }
+    return roomForPoint({ x, y }, rooms);
+  };
+
+  const a = probe(p.x0, p.y0, -ux, -uy);
+  const b = probe(p.x1, p.y1, ux, uy);
+  if (!a || !b) return;
+  cor.connects = [a.id, b.id];
+  cor.ends = [a.name, b.name];
+}
+
+function alongCorridor(cor, pt) {
+  const p = cor.plan;
+  const vx = p.x1 - p.x0, vy = p.y1 - p.y0;
+  const len2 = vx * vx + vy * vy;
+  if (!len2) return 0;
+  let t = ((pt.x - p.x0) * vx + (pt.y - p.y0) * vy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.round(t * cor.length_m * 20) / 20;      // 5 cm steps
+}
+
+function handleAt(pt) {
+  if (!state) return null;
+  const near = 10 / T.sc;                              // ~10 px in metres
+  for (const door of state.doors) {
+    const dd = drafts.get(door.id);
+    const cor = dd ? dd.corridor : door.corridor;
+    if (!cor.plan) continue;
+    const p = cor.plan, L = cor.length_m;
+    const at = m => ({ x: p.x0 + (p.x1 - p.x0) * (m / L),
+                       y: p.y0 + (p.y1 - p.y0) * (m / L) });
+    const list = dd ? dd.nodes : [];
+    for (const n of list) {
+      const q = n.plan_x !== undefined ? { x: n.plan_x, y: n.plan_y } : at(n.pos_m);
+      if (Math.hypot(pt.x - q.x, pt.y - q.y) < near)
+        return { kind: "node", cor, node: n, doorId: door.id };
+    }
+    const q = cor.door_x !== undefined ? { x: cor.door_x, y: cor.door_y } : at(cor.door_m);
+    if (Math.hypot(pt.x - q.x, pt.y - q.y) < near)
+      return { kind: "doorway", cor, doorId: door.id };
+  }
+  return null;
+}
+
+function roomAt(pt, plan) {
+  for (let i = plan.rooms.length - 1; i >= 0; i--) {
+    const r = plan.rooms[i];
+    if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) return r;
+  }
+  return null;
+}
+
+function attachDrawing(canvas) {
+  canvas.addEventListener("pointerdown", e => {
+    if (!tool) return;
+    const plan = planDraft(); if (!plan) return;
+    const rect = canvas.getBoundingClientRect();
+    const pt = toM(e.clientX - rect.left, e.clientY - rect.top);
+    canvas.setPointerCapture(e.pointerId);
+
+    if (tool === "room") { drag = { kind: "newroom", from: pt, to: pt }; return; }
+    if (tool === "corridor") { drag = { kind: "newcorridor", from: pt, to: pt }; return; }
+
+    const grab = handleAt(pt);
+    if (grab) { drag = { kind: "handle", grab }; return; }
+
+    const r = roomAt(pt, plan);
+    sel = r ? r.id : null;
+    if (!r) return;
+    const grip = Math.abs(pt.x - (r.x + r.w)) < 8 / T.sc && Math.abs(pt.y - (r.y + r.h)) < 8 / T.sc;
+    drag = grip ? { kind: "resize", room: r }
+                : { kind: "move", room: r, dx: pt.x - r.x, dy: pt.y - r.y };
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const rect = canvas.getBoundingClientRect();
+    const pt = toM(e.clientX - rect.left, e.clientY - rect.top);
+    const snap = v => Math.round(v * 4) / 4;          // quarter-metre grid
+    if (drag.kind === "handle") {
+      const g = drag.grab;
+      const q = { x: Math.round(pt.x * 20) / 20, y: Math.round(pt.y * 20) / 20 };
+      if (g.kind === "node") { g.node.plan_x = q.x; g.node.plan_y = q.y; }
+      else { g.cor.door_x = q.x; g.cor.door_y = q.y; }
+      const d = drafts.get(g.doorId);
+      if (d) { fitCorridor(d); inferConnects(d.corridor, planDraft().rooms); }
+      return;
+    }
+    if (drag.kind === "newroom" || drag.kind === "newcorridor") drag.to = pt;
+    else if (drag.kind === "move") {
+      drag.room.x = snap(pt.x - drag.dx); drag.room.y = snap(pt.y - drag.dy);
+    } else if (drag.kind === "resize") {
+      drag.room.w = Math.max(0.5, snap(pt.x - drag.room.x));
+      drag.room.h = Math.max(0.5, snap(pt.y - drag.room.y));
+    }
+  });
+
+  canvas.addEventListener("pointerup", () => {
+    if (!drag) return;
+    if (drag.kind === "handle") { drag = null; refreshDoorEditors(); return; }
+    const plan = planDraft();
+    const snap = v => Math.round(v * 4) / 4;
+    if (drag.kind === "newroom") {
+      const a = drag.from, b = drag.to;
+      const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+      if (w > 0.4 && h > 0.4) {
+        const name = prompt("Name this room", "Room " + (plan.rooms.length + 1));
+        if (name) {
+          plan.rooms.push({ id: "r" + Date.now().toString(36), name,
+            x: snap(Math.min(a.x, b.x)), y: snap(Math.min(a.y, b.y)),
+            w: snap(w), h: snap(h) });
+          refreshDoorEditors();
+        }
+      }
+    } else if (drag.kind === "newcorridor" && corridorFor) {
+      const a = drag.from, b = drag.to;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len > 0.6) {
+        const d = drafts.get(corridorFor);
+        if (d) {
+          d.corridor.plan = { x0: snap(a.x), y0: snap(a.y), x1: snap(b.x), y1: snap(b.y) };
+          d.corridor.length_m = Math.round(len * 100) / 100;
+          d.corridor.door_m = Math.round(len / 2 * 100) / 100;
+          // spread the nodes evenly over the middle two-thirds
+          const k = d.nodes.length;
+          d.nodes.forEach((n, i) => {
+            const f = 0.5 + (i - (k - 1) / 2) * (0.66 / Math.max(1, k - 1));
+            n.plan_x = +(a.x + (b.x - a.x) * f).toFixed(2);
+            n.plan_y = +(a.y + (b.y - a.y) * f).toFixed(2);
+          });
+          d.corridor.door_x = +((a.x + b.x) / 2).toFixed(2);
+          d.corridor.door_y = +((a.y + b.y) / 2).toFixed(2);
+          fitCorridor(d);
+          inferConnects(d.corridor, plan.rooms);
+          refreshDoorEditors();
+        }
+      }
+    }
+    drag = null;
+  });
+
+  canvas.addEventListener("dblclick", e => {
+    const plan = planDraft(); if (!plan) return;
+    const rect = canvas.getBoundingClientRect();
+    const r = roomAt(toM(e.clientX - rect.left, e.clientY - rect.top), plan);
+    if (!r) return;
+    const name = prompt("Rename room", r.name);
+    if (name) r.name = name;
+  });
+}
+
+function drawStrip(door) {
+  const v = view.get(door.id); if (!v) return;
+  const { w, h, ctx } = fit(v.strip);
+  ctx.clearRect(0, 0, w, h);
+  const nodes = door.nodes, gutter = 62, laneH = h / nodes.length;
+  const plotW = w - gutter - 8, CEIL = 3, step = plotW / HISTORY;
+
+  nodes.forEach((n, i) => {
+    const top = i * laneH, base = top + laneH - 5, usable = laneH - 12;
+    const yOf = lv => base - Math.min(Math.max(lv, 0), CEIL) / CEIL * usable;
+    const hh = history.get(n.id) || [];
+    const x0 = k => gutter + (HISTORY - hh.length + k) * step;
+
+    ctx.strokeStyle = C("--calm"); ctx.setLineDash([3, 4]); ctx.globalAlpha = .5;
+    ctx.beginPath(); ctx.moveTo(gutter, yOf(1)); ctx.lineTo(w - 8, yOf(1)); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+
+    if (hh.length > 1) {
+      ctx.beginPath();
+      hh.forEach((val, k) => k ? ctx.lineTo(x0(k), yOf(val)) : ctx.moveTo(x0(k), yOf(val)));
+      ctx.strokeStyle = n.level > 1 ? C("--alert") : C("--trace");
+      ctx.lineWidth = 1.3; ctx.stroke();
+    }
+    // Name and position on one line, link quality on the next. RSSI is the
+    // number that decides whether a mounting spot is any good, so it needs to
+    // be visible without opening anything.
+    ctx.textAlign = "left";
+    ctx.fillStyle = n.state === "offline" ? C("--alert") : C("--fg");
+    ctx.font = '400 10px "IBM Plex Mono", monospace';
+    ctx.fillText(n.state === "offline" ? "offline" : `${n.name} ${n.pos}m`,
+                 8, top + laneH / 2 - 3);
+    if (n.state !== "offline") {
+      // -40..-70 is comfortable, -70..-78 workable, below that move the board
+      const q = n.rssi > -70 ? C("--calm") : n.rssi > -78 ? C("--trace") : C("--alert");
+      ctx.fillStyle = q;
+      ctx.fillText(`${n.rssi}dB ${n.pkts * 20}/s`, 8, top + laneH / 2 + 9);
+    }
+  });
+}
+
+// ---------------------------------------------------------- phone duty --
+// Wake Lock keeps the screen on while the tab is visible, so the phone doesn't
+// need "stay awake" toggled in developer settings. It drops on backgrounding,
+// so re-acquire whenever we come back to the foreground.
+let lock = null;
+async function holdScreen() {
+  if (!("wakeLock" in navigator)) return;
+  try { lock = await navigator.wakeLock.request("screen"); } catch { /* denied */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") holdScreen();
+});
+holdScreen();
+
+// A short chime for new passes. The AudioContext needs a user gesture to start,
+// which is exactly what the toggle button provides.
+let audio = null, soundOn = false;
+const soundBtn = document.getElementById("soundBtn");
+soundBtn.onclick = () => {
+  soundOn = !soundOn;
+  soundBtn.dataset.on = soundOn;
+  soundBtn.textContent = soundOn ? "Sound on" : "Sound off";
+  if (soundOn) {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    chime(880);
+  }
+  holdScreen();
+};
+function chime(freq) {
+  if (!soundOn || !audio) return;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.0001, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.15, audio.currentTime + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.35);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(); osc.stop(audio.currentTime + 0.36);
+}
+
+
+// ------------------------------------------------------------ setup mode --
+// Edits mutate a draft. The map redraws from the draft immediately, so you see
+// your hallway take shape as you type. Nothing is written until you hit save.
+function draftFor(id) { return drafts.get(id); }
+
+function num(label, value, step, on) {
+  const w = document.createElement("label");
+  w.className = "fld";
+  w.innerHTML = `<span>${label}</span>`;
+  const i = document.createElement("input");
+  i.type = "number"; i.className = "num"; i.step = step; i.value = value;
+  i.oninput = () => on(parseFloat(i.value));
+  w.appendChild(i);
+  return w;
+}
+
+function txt(label, value, width, on) {
+  const w = document.createElement("label");
+  w.className = "fld";
+  w.innerHTML = `<span>${label}</span>`;
+  const i = document.createElement("input");
+  i.type = "text"; i.className = "txt"; i.value = value;
+  if (width) i.style.width = width;
+  i.oninput = () => on(i.value);
+  w.appendChild(i);
+  return w;
+}
+
+
+function refreshDoorEditors() {
+  if (!state || !cfg) return;
+  for (const dcfg of cfg.doors) {
+    const door = state.doors.find(x => x.id === dcfg.id);
+    if (door && view.has(dcfg.id)) buildEditor(door, dcfg);
+  }
+}
+
+function buildHouseEditor() {
+  const v = view.get("__house");
+  if (!v || !cfg.house) return;
+  const d = drafts.get("__house");
+  const box = v.setup;
+  box.innerHTML = "";
+
+  const h4 = document.createElement("h4");
+  h4.textContent = "Draw your layout";
+  box.appendChild(h4);
+
+  const tools = document.createElement("div");
+  tools.className = "tools";
+
+  const mk = (label, mode) => {
+    const b = document.createElement("button");
+    b.className = "mini";
+    b.textContent = label;
+    b.dataset.on = tool === mode;
+    b.onclick = () => {
+      tool = tool === mode ? null : mode;
+      v.plan.dataset.draw = !!tool;
+      buildHouseEditor();
+    };
+    return b;
+  };
+  tools.appendChild(mk("Draw room", "room"));
+  tools.appendChild(mk("Move / resize", "select"));
+
+  // which corridor the corridor tool will place
+  const csel = document.createElement("select");
+  cfg.doors.forEach(dc => {
+    const o = document.createElement("option");
+    o.value = dc.id; o.textContent = dc.label;
+    if (dc.id === corridorFor) o.selected = true;
+    csel.appendChild(o);
+  });
+  corridorFor = corridorFor || (cfg.doors[0] && cfg.doors[0].id);
+  csel.onchange = () => { corridorFor = csel.value; };
+  const cw = document.createElement("label");
+  cw.className = "fld";
+  cw.innerHTML = "<span>Corridor</span>";
+  cw.appendChild(csel);
+  tools.appendChild(mk("Draw corridor", "corridor"));
+  tools.appendChild(cw);
+
+  const del = document.createElement("button");
+  del.className = "mini";
+  del.textContent = "Delete selected";
+  del.onclick = () => {
+    if (!sel) return;
+    d.house.rooms = d.house.rooms.filter(r => r.id !== sel);
+    sel = null;
+    refreshDoorEditors();
+  };
+  tools.appendChild(del);
+
+  const clear = document.createElement("button");
+  clear.className = "mini";
+  clear.textContent = "Clear all rooms";
+  clear.onclick = () => {
+    if (!confirm("Delete every room and start from an empty plan?")) return;
+    d.house.rooms = [];
+    sel = null;
+    refreshDoorEditors();
+  };
+  tools.appendChild(clear);
+
+  const mine = document.createElement("button");
+  mine.className = "mini";
+  mine.textContent = "Mark as my room";
+  mine.onclick = () => {
+    if (!sel) return;
+    d.house.rooms.forEach(r => delete r.mine);
+    const r = d.house.rooms.find(x => x.id === sel);
+    if (r) r.mine = true;
+  };
+  tools.appendChild(mine);
+  box.appendChild(tools);
+
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.textContent = tool === "room"
+      ? "Drag on the plan to draw a room. You'll be asked to name it."
+    : tool === "corridor"
+      ? "Drag a line where people actually walk past that door. The sensors space themselves along it."
+    : tool === "select"
+      ? "Drag each sensor to exactly where it is on your wall. The corridor line fits itself through them. "
+        + "Click a room to select, drag to move, drag its corner to resize, double-click to rename."
+      : "Pick a tool above. Double-click any room to rename it.";
+  box.appendChild(hint);
+
+  // the one measurement that cannot be drawn
+  const h5 = document.createElement("h4");
+  h5.className = "sub";
+  h5.textContent = "Scale — the only number you have to estimate";
+  box.appendChild(h5);
+  const r0 = document.createElement("div");
+  r0.className = "row";
+  r0.appendChild(num("Plan width (m)", d.house.width_m, "0.5", x => {
+    if (x > 0) d.house.width_m = x;
+  }));
+  r0.appendChild(num("Plan height (m)", d.house.height_m, "0.5", x => {
+    if (x > 0) d.house.height_m = x;
+  }));
+  box.appendChild(r0);
+  const note = document.createElement("div");
+  note.className = "hint";
+  note.textContent = "Roughly how wide and deep your place is. Everything drawn scales "
+                   + "from this, and it is what turns a crossing into metres per second.";
+  box.appendChild(note);
+
+  const save = document.createElement("div");
+  save.className = "saveline";
+  const btn = document.createElement("button");
+  btn.textContent = "Save layout";
+  const msg = document.createElement("span");
+  msg.className = "msg";
+  msg.textContent = "Draw freely — nothing is stored until you save.";
+  btn.onclick = () => saveConfig(msg);
+  save.appendChild(btn); save.appendChild(msg);
+  box.appendChild(save);
+}
+
+function buildEditor(door, dcfg) {
+  const box = view.get(door.id).setup;
+  box.innerHTML = "";
+  const d = drafts.get(door.id);
+
+  const h4 = document.createElement("h4");
+  h4.textContent = "Corridor";
+  box.appendChild(h4);
+
+  const r1 = document.createElement("div");
+  r1.className = "row";
+  r1.appendChild(txt("Door name", dcfg.label, "150px", v => { dcfg.label = v; }));
+  r1.appendChild(num("Length (m)", d.corridor.length_m, "0.1", v => { d.corridor.length_m = v; }));
+  r1.appendChild(num("Door at (m)", d.corridor.door_m, "0.1", v => { d.corridor.door_m = v; }));
+  r1.appendChild(txt("Left end", d.corridor.ends[0], "120px", v => { d.corridor.ends[0] = v; }));
+  r1.appendChild(txt("Right end", d.corridor.ends[1], "120px", v => { d.corridor.ends[1] = v; }));
+  box.appendChild(r1);
+
+  const h5 = document.createElement("h4");
+  h5.className = "sub"; h5.textContent = "Nodes — distance along the wall";
+  box.appendChild(h5);
+  const r2 = document.createElement("div");
+  r2.className = "row";
+  d.nodes.forEach(n => {
+    r2.appendChild(txt(`${n.id} name`, n.name, "100px", v => { n.name = v; }));
+    r2.appendChild(num(`${n.id} at (m)`, n.pos_m, "0.05", v => { n.pos_m = v; }));
+  });
+  box.appendChild(r2);
+
+  // which rooms this corridor runs between -- this is what moves the marker
+  if (d.corridor.connects) {
+    const hc = document.createElement("h4");
+    hc.className = "sub";
+    hc.textContent = "This corridor runs between";
+    box.appendChild(hc);
+    const rc = document.createElement("div");
+    rc.className = "row";
+    const hd = drafts.get("__house");
+    const rooms = hd ? hd.house.rooms : [];
+    [0, 1].forEach(i => {
+      const w = document.createElement("label");
+      w.className = "fld";
+      w.innerHTML = `<span>${i === 0 ? "Start of corridor" : "End of corridor"}</span>`;
+      const sel = document.createElement("select");
+      rooms.forEach(r => {
+        const o = document.createElement("option");
+        o.value = r.id; o.textContent = r.name;
+        if (r.id === d.corridor.connects[i]) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.onchange = () => {
+        d.corridor.connects[i] = sel.value;
+        const room = rooms.find(r => r.id === sel.value);
+        if (room) d.corridor.ends[i] = room.name;   // keep the card wording in step
+      };
+      w.appendChild(sel);
+      rc.appendChild(w);
+    });
+    box.appendChild(rc);
+  }
+
+  if (d.corridor.plan) {
+    const hp = document.createElement("h4");
+    hp.className = "sub";
+    hp.textContent = "Where this corridor sits on the house plan";
+    box.appendChild(hp);
+    const rp = document.createElement("div");
+    rp.className = "row";
+    const p = d.corridor.plan;
+    rp.appendChild(num("start x", p.x0, "0.25", v => { p.x0 = v; }));
+    rp.appendChild(num("start y", p.y0, "0.25", v => { p.y0 = v; }));
+    rp.appendChild(num("end x", p.x1, "0.25", v => { p.x1 = v; }));
+    rp.appendChild(num("end y", p.y1, "0.25", v => { p.y1 = v; }));
+    box.appendChild(rp);
+  }
+
+  const h6 = document.createElement("h4");
+  h6.className = "sub"; h6.textContent = "Landmarks";
+  box.appendChild(h6);
+  const lmWrap = document.createElement("div");
+  box.appendChild(lmWrap);
+
+  function renderLandmarks() {
+    lmWrap.innerHTML = "";
+    (d.corridor.landmarks || []).forEach((lm, i) => {
+      const row = document.createElement("div");
+      row.className = "lmrow";
+      const sel = document.createElement("label");
+      sel.className = "fld";
+      sel.innerHTML = `<span>Type</span>`;
+      const s = document.createElement("select");
+      ["stairs", "exit", "vent"].forEach(t => {
+        const o = document.createElement("option");
+        o.value = t; o.textContent = t;
+        if (t === lm.type) o.selected = true;
+        s.appendChild(o);
+      });
+      s.onchange = () => { lm.type = s.value; };
+      sel.appendChild(s);
+      row.appendChild(sel);
+      row.appendChild(txt("Label", lm.label || "", "120px", v => { lm.label = v; }));
+      row.appendChild(num("At (m)", lm.pos_m, "0.1", v => { lm.pos_m = v; }));
+      const del = document.createElement("button");
+      del.className = "mini"; del.textContent = "Remove";
+      del.onclick = () => { d.corridor.landmarks.splice(i, 1); renderLandmarks(); };
+      row.appendChild(del);
+      lmWrap.appendChild(row);
+    });
+    const add = document.createElement("button");
+    add.className = "mini"; add.textContent = "Add landmark";
+    add.onclick = () => {
+      d.corridor.landmarks = d.corridor.landmarks || [];
+      d.corridor.landmarks.push({ type: "exit", pos_m: 1, label: "New" });
+      renderLandmarks();
+    };
+    lmWrap.appendChild(add);
+  }
+  renderLandmarks();
+
+  const save = document.createElement("div");
+  save.className = "saveline";
+  const btn = document.createElement("button");
+  btn.textContent = "Save layout";
+  const msg = document.createElement("span");
+  msg.className = "msg";
+  msg.textContent = "Changes preview live. Nothing is stored until you save.";
+  btn.onclick = () => saveConfig(msg);
+  save.appendChild(btn); save.appendChild(msg);
+  box.appendChild(save);
+}
+
+async function saveConfig(msg) {
+  const hd = drafts.get("__house");
+  if (hd) cfg.house = JSON.parse(JSON.stringify(hd.house));
+  const rooms = cfg.house ? cfg.house.rooms : [];
+  const known = new Set(rooms.map(r => r.id));
+  for (const dcfg of cfg.doors) {
+    const d = drafts.get(dcfg.id);
+    const cor = d ? d.corridor : dcfg.corridor;
+    if (!cor.connects || cor.connects.some(id => !known.has(id)))
+      inferConnects(cor, rooms);
+  }
+  for (const dcfg of cfg.doors) {
+    const d = drafts.get(dcfg.id);
+    if (!d) continue;
+    dcfg.corridor = JSON.parse(JSON.stringify(d.corridor));
+    dcfg.nodes.forEach(n => {
+      const edited = d.nodes.find(x => x.id === n.id);
+      if (edited) {
+        n.name = edited.name; n.pos_m = edited.pos_m;
+        n.plan_x = edited.plan_x; n.plan_y = edited.plan_y;
+      }
+    });
+  }
+  msg.dataset.err = "false"; msg.dataset.ok = "false";
+  msg.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cfg),
+    });
+    const body = await r.json();
+    if (!r.ok) { msg.dataset.err = "true"; msg.textContent = body.error; return; }
+    msg.dataset.ok = "true";
+    msg.textContent = "Saved. The nodes kept their calibration.";
+  } catch (e) {
+    msg.dataset.err = "true";
+    msg.textContent = "Could not reach the server.";
+  }
+}
+
+async function toggleSetup() {
+  editing = !editing;
+  const btn = document.getElementById("setupBtn");
+  btn.dataset.on = editing;
+  btn.textContent = editing ? "Close setup" : "Setup";
+
+  if (!editing) {
+    tool = null; sel = null; drag = null;
+    const hv = view.get("__house");
+    if (hv) hv.plan.dataset.draw = "false";
+    drafts.clear();
+    for (const v of view.values()) if (v.setup) v.setup.dataset.open = "false";
+    return;
+  }
+  cfg = await (await fetch("/api/config")).json();
+  if (cfg.house) {
+    drafts.set("__house", { house: JSON.parse(JSON.stringify(cfg.house)) });
+    buildHouseEditor();
+    view.get("__house").setup.dataset.open = "true";
+  }
+  const rooms = cfg.house ? cfg.house.rooms : [];
+  const known = new Set(rooms.map(r => r.id));
+  for (const dcfg of cfg.doors) {
+    const c = dcfg.corridor;
+    if (!c.connects || c.connects.some(id => !known.has(id)))
+      inferConnects(c, rooms);
+    const dr = {
+      corridor: JSON.parse(JSON.stringify(dcfg.corridor)),
+      nodes: dcfg.nodes.map(n => ({ id: n.id, name: n.name, pos_m: n.pos_m,
+                                    plan_x: n.plan_x, plan_y: n.plan_y })),
+    };
+    drafts.set(dcfg.id, dr);
+    seedPositions(dr);
+    fitCorridor(dr);
+    const door = state.doors.find(x => x.id === dcfg.id);
+    if (door) { buildEditor(door, dcfg); view.get(dcfg.id).setup.dataset.open = "true"; }
+  }
+}
+
+document.getElementById("setupBtn").onclick = toggleSetup;
+
+document.getElementById("calBtn").onclick = () => send({ cmd: "calibrate" });
+const sens = document.getElementById("sens");
+sens.oninput = () => {
+  document.getElementById("sensOut").textContent = sens.value;
+  send({ cmd: "sensitivity", value: parseFloat(sens.value) });
+};
+
+function frame() {
+  if (state) {
+    drawHouse();
+    for (const d of state.doors) drawStrip(d);
+  }
+  requestAnimationFrame(frame);
+}
+connect();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
