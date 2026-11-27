@@ -1,16 +1,15 @@
 # Nerf Thermal Auto-Blaster
 
-A Nerf blaster for my school's annual Nerf tournament that fires automatically when it senses body heat.
+Nerf blaster that fires automatically when it detects body heat.
 
-## How it works
-An ESP32 reads a thermal IR sensor over I2C. On startup it calibrates the room-temperature baseline, then fires when something reads more than 3 °C hotter for several readings in a row. Firing runs through a non-blocking state machine: spin up the flywheels, push the dart, hold, then cool down.
+An ESP32 calibrates a room-temperature baseline from a thermal IR sensor, then fires when a reading is 3 °C above it. Each shot spins up the flywheels, pushes the dart, and cools down.
 
 ## Hardware
-- ESP32 dev board
-- AMG8833 (8×8 thermal grid) or MLX90614 (single-point IR) sensor
-- 2-channel relay module (flywheels + dart pusher)
-- FIRE and STOP/ARM pushbuttons
-- Separate battery for the motors
+- ESP32
+- AMG8833 or MLX90614 thermal sensor
+- 2-channel relay module
+- FIRE and STOP/ARM buttons
+- Separate motor battery
 
 ## Wiring
 | Part | ESP32 |
@@ -21,7 +20,4 @@ An ESP32 reads a thermal IR sensor over I2C. On startup it calibrates the room-t
 | FIRE button | GPIO 18 → GND |
 | STOP/ARM button | GPIO 19 → GND |
 
-All grounds must be shared, including the motor battery's negative.
-
-## Tuning
-Settings are at the top of `nerf_thermal_turret.ino`: `TRIGGER_DELTA_C` (heat threshold), `CONFIRM_READS`, `REV_SPINUP_MS`, and `RELAY_ACTIVE_LOW`.
+All grounds must be shared.
