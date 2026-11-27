@@ -1,24 +1,20 @@
 # IR Remote Copier
 
-A handheld Arduino gadget that copies any IR remote button and sends it back, plus built-in power codes for common TVs and streaming devices.
+Arduino device that captures and replays IR remote codes.
 
 ## Features
-- **Copy mode:** point any remote at it, press a button, and it stores the code. Press the send button to replay it.
-- **All-TV-power mode:** sends power codes for Samsung, LG/Vizio, Sony, Roku/TCL/Onn, Insignia, Hisense, Element, Philips and Fire TV one after another.
-- Saved code survives power-off (stored in EEPROM).
-- Short press = send, hold 1 s = switch mode.
-- Serial commands: `l` list codes, a number to send one, `a` send all, `s` send captured code.
-- Status LEDs: blue = code received, red = code sent.
+- Copy mode: stores a code from any remote and replays it.
+- All-TV-power mode: sends power codes for Samsung, LG/Vizio, Sony, Roku/TCL/Onn, Insignia, Hisense, Element, Philips and Fire TV.
+- Saved code survives power-off (EEPROM).
+- Short press sends, 1-second hold switches mode.
 
 ## Hardware
-- Elegoo / Arduino Uno + prototype shield
-- IR receiver (KY-022 / TSOP38238) on **pin 2**
-- 940 nm IR LED driven by a PN2222 transistor (220 Ω base resistor) on **pin 3**
-- Red LED on **pin 4**, blue LED on **pin 13**
-- Pushbutton on **pin 7** to GND
-- 9V battery for portable use
+| Part | Uno pin |
+|---|---|
+| IR receiver | 2 |
+| IR LED via PN2222 (220 Ω base) | 3 |
+| Red "sent" LED | 4 |
+| Button to GND | 7 |
+| Blue "received" LED | 13 |
 
-## Software
-Install **IRremote** by Armin Joachimsmeyer from the Arduino Library Manager, then upload `ir_copier/ir_copier.ino`.
-
-Only use it on your own devices or ones you have permission to control.
+Requires the IRremote library (Armin Joachimsmeyer).
